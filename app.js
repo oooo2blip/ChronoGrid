@@ -66,6 +66,82 @@ function setupEventListeners() {
     });
     
     DragDrop.setup();
+    
+    setupStatePanelListeners();
+}
+
+function setupStatePanelListeners() {
+    document.getElementById('state-toggle-btn').addEventListener('click', toggleStatePanel);
+    document.getElementById('close-state-panel').addEventListener('click', closeStatePanel);
+    document.getElementById('state-refresh-btn').addEventListener('click', updateStatePanel);
+    document.getElementById('state-export-btn').addEventListener('click', exportStateToClipboard);
+    
+    State.subscribe(function(key, newValue, oldValue) {
+        if (['tasks', 'currentView', 'zoomLevel', 'currentDate', 
+             'editingTaskId', 'currentDetailTaskId', 'draggedTask', 
+             'remindedTasks'].includes(key)) {
+            updateStatePanel();
+        }
+    });
+}
+
+function toggleStatePanel() {
+    const panel = document.getElementById('state-panel');
+    panel.classList.toggle('hidden');
+    if (!panel.classList.contains('hidden')) {
+        updateStatePanel();
+    }
+}
+
+function closeStatePanel() {
+    document.getElementById('state-panel').classList.add('hidden');
+}
+
+function updateStatePanel() {
+    const stats = State.getTaskStats();
+    
+    const schemaVersion = DataModel.SCHEMA_VERSION;
+    document.getElementById('state-schema-version').textContent = `v${schemaVersion}`;
+    
+    const viewText = State.currentView === 'kanban' ? '看板视图' : '时间线视图';
+    document.getElementById('state-current-view').textContent = viewText;
+    
+    document.getElementById('state-zoom-level').textContent = `${State.zoomLevel}%`;
+    
+    document.getElementById('state-current-date').textContent = 
+        State.currentDate ? State.currentDate.toLocaleDateString('zh-CN') : '-';
+    
+    document.getElementById('stat-todo').textContent = stats.todo;
+    document.getElementById('stat-progress').textContent = stats.inProgress;
+    document.getElementById('stat-done').textContent = stats.done;
+    document.getElementById('stat-total').textContent = stats.total;
+    
+    const editingTask = State.editingTaskId ? 
+        DataModel.findTaskById(State.tasks, State.editingTaskId) : null;
+    document.getElementById('state-editing-task').textContent = 
+        editingTask ? editingTask.title : '无';
+    
+    const detailTask = State.currentDetailTaskId ? 
+        DataModel.findTaskById(State.tasks, State.currentDetailTaskId) : null;
+    document.getElementById('state-detail-task').textContent = 
+        detailTask ? detailTask.title : '无';
+    
+    document.getElementById('state-dragging').textContent = 
+        State.draggedTask ? '拖拽中' : '无';
+    
+    document.getElementById('state-reminded').textContent = 
+        Object.keys(State.remindedTasks).length;
+}
+
+function exportStateToClipboard() {
+    const stateJson = State.exportState();
+    navigator.clipboard.writeText(stateJson).then(function() {
+        NotificationSystem.showNotification('成功', '状态已复制到剪贴板');
+    }).catch(function(err) {
+        NotificationSystem.showNotification('错误', '复制失败: ' + err.message);
+    });
+    
+    State.logState();
 }
 
 function loadSampleData() {
