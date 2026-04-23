@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChronoGrid - 任务调度器</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <header class="header">
+            <div class="logo">
+                <h1>ChronoGrid</h1>
+                <span class="tagline">智能任务调度器</span>
+            </div>
+            <div class="header-actions">
+                <div class="view-switcher">
+                    <button id="kanban-view-btn" class="view-btn active" data-view="kanban">
+                        <span class="icon">📋</span> 看板
+                    </button>
+                    <button id="timeline-view-btn" class="view-btn" data-view="timeline">
+                        <span class="icon">📅</span> 时间线
+                    </button>
+                </div>
+                <button id="add-task-btn" class="btn btn-primary">
+                    <span class="icon">+</span> 新建任务
+                </button>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <!-- 看板视图 -->
+            <div id="kanban-view" class="view active">
+                <div class="kanban-board">
+                    <div class="kanban-column" data-status="todo">
+                        <div class="column-header">
+                            <h2 class="column-title">待办</h2>
+                            <span class="task-count" id="todo-count">0</span>
+                        </div>
+                        <div class="task-list" id="todo-list">
+                            <!-- 任务将通过JS动态添加 -->
+                        </div>
+                    </div>
+
+                    <div class="kanban-column" data-status="in-progress">
+                        <div class="column-header">
+                            <h2 class="column-title">进行中</h2>
+                            <span class="task-count" id="in-progress-count">0</span>
+                        </div>
+                        <div class="task-list" id="in-progress-list">
+                            <!-- 任务将通过JS动态添加 -->
+                        </div>
+                    </div>
+
+                    <div class="kanban-column" data-status="done">
+                        <div class="column-header">
+                            <h2 class="column-title">已完成</h2>
+                            <span class="task-count" id="done-count">0</span>
+                        </div>
+                        <div class="task-list" id="done-list">
+                            <!-- 任务将通过JS动态添加 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 时间线视图 -->
+            <div id="timeline-view" class="view">
+                <div class="timeline-container">
+                    <div class="timeline-controls">
+                        <div class="zoom-controls">
+                            <button id="zoom-out-btn" class="icon-btn" title="缩小">−</button>
+                            <span id="zoom-level" class="zoom-info">100%</span>
+                            <button id="zoom-in-btn" class="icon-btn" title="放大">+</button>
+                        </div>
+                        <div class="date-navigation">
+                            <button id="prev-week-btn" class="icon-btn" title="上一周">◀</button>
+                            <button id="today-btn" class="btn btn-secondary">今天</button>
+                            <button id="next-week-btn" class="icon-btn" title="下一周">▶</button>
+                        </div>
+                    </div>
+                    
+                    <div class="timeline-wrapper">
+                        <div class="timeline-sidebar">
+                            <div class="timeline-sidebar-header">
+                                任务列表
+                            </div>
+                            <div class="timeline-task-list" id="timeline-task-list">
+                                <!-- 任务将通过JS动态添加 -->
+                            </div>
+                        </div>
+                        
+                        <div class="timeline-content">
+                            <div class="timeline-header">
+                                <div class="timeline-dates" id="timeline-dates">
+                                    <!-- 日期将通过JS动态添加 -->
+                                </div>
+                            </div>
+                            <div class="timeline-body">
+                                <div class="timeline-rows" id="timeline-rows">
+                                    <!-- 任务时间线将通过JS动态添加 -->
+                                </div>
+                                <div class="today-line" id="today-line"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- 任务模态框 -->
+        <div id="task-modal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="modal-title">新建任务</h2>
+                    <button id="close-modal-btn" class="close-btn">&times;</button>
+                </div>
+                <form id="task-form" class="task-form">
+                    <input type="hidden" id="task-id">
+                    
+                    <div class="form-group">
+                        <label for="task-title">标题 *</label>
+                        <input type="text" id="task-title" name="title" required placeholder="输入任务标题">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="task-description">描述</label>
+                        <textarea id="task-description" name="description" placeholder="输入任务描述"></textarea>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="task-priority">优先级</label>
+                            <select id="task-priority" name="priority">
+                                <option value="low">低</option>
+                                <option value="medium">中</option>
+                                <option value="high">高</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="task-status">状态</label>
+                            <select id="task-status" name="status">
+                                <option value="todo">待办</option>
+                                <option value="in-progress">进行中</option>
+                                <option value="done">已完成</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="task-start-date">开始日期</label>
+                            <input type="date" id="task-start-date" name="startDate">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="task-due-date">截止日期</label>
+                            <input type="date" id="task-due-date" name="dueDate">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="task-tags">标签（用逗号分隔）</label>
+                        <input type="text" id="task-tags" name="tags" placeholder="工作, 紧急, 项目A">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="task-dependencies">前置任务（选择依赖的任务）</label>
+                        <div class="dependencies-selector" id="task-dependencies">
+                            <!-- 依赖选择器将通过JS动态生成 -->
+                        </div>
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="button" id="cancel-btn" class="btn btn-secondary">取消</button>
+                        <button type="submit" class="btn btn-primary">保存</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 任务详情模态框 -->
+        <div id="task-detail-modal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="detail-task-title">任务详情</h2>
+                    <button id="close-detail-modal-btn" class="close-btn">&times;</button>
+                </div>
+                <div class="task-detail-content" id="task-detail-content">
+                    <!-- 任务详情将通过JS动态生成 -->
+                </div>
+                <div class="detail-actions">
+                    <button id="edit-task-btn" class="btn btn-secondary">编辑</button>
+                    <button id="delete-task-btn" class="btn btn-danger">删除</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
