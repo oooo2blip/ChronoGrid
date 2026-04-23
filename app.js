@@ -8,12 +8,12 @@ let currentDate = new Date();
 let editingTaskId = null;
 let currentDetailTaskId = null;
 let draggedTask = null;
+let remindedTasks = {}; // 记录已提醒的任务，避免重复提醒
 
 // 初始化应用
 document.addEventListener('DOMContentLoaded', function() {
     initializeApp();
     setupEventListeners();
-    loadSampleData();
     renderAllViews();
     startReminderCheck();
 });
@@ -488,7 +488,18 @@ function moveTask(taskId, newStatus) {
             return;
         }
         
+        // 检查任务是否从非完成状态变为完成状态
+        const wasNotDone = task.status !== 'done';
+        const isNowDone = newStatus === 'done';
+        
         task.status = newStatus;
+        
+        // 如果任务刚被标记为完成，清除提醒记录
+        if (wasNotDone && isNowDone) {
+            clearTaskReminders(taskId);
+            showNotification('任务完成', `"${task.title}" 已标记为完成`);
+        }
+        
         renderAllViews();
         saveTasks();
     }
@@ -865,12 +876,35 @@ function handleFormSubmit(e) {
         return;
     }
     
+    let taskMarkedComplete = false;
+    let taskTitle = taskData.title;
+    
     if (editingTaskId) {
         // 编辑模式
         const taskIndex = tasks.findIndex(t => t.id === editingTaskId);
         if (taskIndex !== -1) {
+            const oldTask = tasks[taskIndex];
+            // 检查是否从非完成状态变为完成状态
+            const wasNotDone = oldTask.status !== 'done';
+            const isNowDone = taskData.status === 'done';
+            
+            if (wasNotDone && isNowDone) {
+                taskMarkedComplete = true;
+                clearTaskReminders(editingTaskId);
+            }
+            
+            // 检查日期或优先级是否变化，如果变化则需要重新评估提醒
+            const dateOrPriorityChanged = 
+                oldTask.dueDate !== taskData.dueDate || 
+                oldTask.priority !== taskData.priority;
+            
+            if (dateOrPriorityChanged && !isNowDone) {
+                // 清除旧的提醒记录，让新的条件重新触发
+                clearTaskReminders(editingTaskId);
+            }
+            
             tasks[taskIndex] = {
-                ...tasks[taskIndex],
+                ...oldTask,
                 ...taskData,
                 updatedAt: new Date().toISOString()
             };
@@ -888,12 +922,39 @@ function handleFormSubmit(e) {
     closeTaskModal();
     renderAllViews();
     saveTasks();
-    showNotification('成功', editingTaskId ? '任务已更新' : '任务已创建');
+    
+    if (taskMarkedComplete) {
+        showNotification('任务完成', `"${taskTitle}" 已标记为完成`);
+    } else {
+        showNotification('成功', editingTaskId ? '任务已更新' : '任务已创建');
+    }
 }
 
 function getSelectedDependencies() {
     const checkboxes = document.querySelectorAll('.dependency-checkbox:checked');
     return Array.from(checkboxes).map(cb => cb.value);
+}
+
+// 清除任务的提醒记录
+function clearTaskReminders(taskId) {
+    // 移除该任务的所有提醒记录
+    const keysToRemove = [];
+    for (const key in remindedTasks) {
+        if (key.startsWith(`${taskId}_`)) {
+            keysToRemove.push(key);
+        }
+    }
+    
+    keysToRemove.forEach(key => {
+        delete remindedTasks[key];
+    });
+    
+    // 保存更新后的提醒记录
+    try {
+        localStorage.setItem('chronogrid_reminded', JSON.stringify(remindedTasks));
+    } catch (e) {
+        console.error('保存提醒记录失败:', e);
+    }
 }
 
 function deleteTask(taskId) {
@@ -908,6 +969,9 @@ function deleteTask(taskId) {
                 task.dependencies = task.dependencies.filter(depId => depId !== taskId);
             }
         });
+        
+        // 清除该任务的提醒记录
+        clearTaskReminders(taskId);
         
         renderAllViews();
         saveTasks();
@@ -1059,11 +1123,19 @@ function startReminderCheck() {
     
     // 每分钟检查一次
     setInterval(checkReminders, 60 * 1000);
+    
+    // 页面可见性变化时重新检查（用户回来时立即检查）
+    document.addEventListener('visibilitychange', function() {
+        if (!document.hidden) {
+            checkReminders();
+        }
+    });
 }
 
 function checkReminders() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+    const todayStr = formatDate(today);
     
     tasks.forEach(task => {
         if (task.status === 'done' || !task.dueDate) return;
@@ -1073,24 +1145,213 @@ function checkReminders() {
         
         const daysUntilDue = Math.ceil((dueDate - today) / (1000 * 60 * 60 * 24));
         
-        // 检查是否需要提醒
-        if (daysUntilDue === 0) {
+        // 根据优先级决定提醒类型
+        let reminderType = null;
+        let reminderMessage = '';
+        let reminderPriority = 0;
+        
+        if (daysUntilDue < 0) {
+            // 已过期 - 所有优先级都提醒，高优先级更频繁
+            reminderType = 'overdue';
+            reminderMessage = '任务已过期！';
+            reminderPriority = task.priority === 'high' ? 3 : (task.priority === 'medium' ? 2 : 1);
+        } else if (daysUntilDue === 0) {
             // 今天截止
-            showReminder(task, '今天截止');
+            reminderType = 'today';
+            reminderMessage = '任务今天截止！';
+            reminderPriority = task.priority === 'high' ? 3 : (task.priority === 'medium' ? 2 : 1);
         } else if (daysUntilDue === 1) {
-            // 明天截止
-            showReminder(task, '明天截止');
-        } else if (daysUntilDue < 0) {
-            // 已过期
-            showReminder(task, '已过期');
+            // 明天截止 - 只提醒中高优先级
+            if (task.priority === 'high' || task.priority === 'medium') {
+                reminderType = 'tomorrow';
+                reminderMessage = '任务明天截止';
+                reminderPriority = task.priority === 'high' ? 2 : 1;
+            }
+        } else if (daysUntilDue === 3 && task.priority === 'high') {
+            // 3天后截止 - 只提醒高优先级
+            reminderType = 'three_days';
+            reminderMessage = '任务将在3天后截止';
+            reminderPriority = 1;
+        }
+        
+        // 如果需要提醒，检查是否已经提醒过
+        if (reminderType && shouldSendReminder(task.id, reminderType, todayStr, reminderPriority)) {
+            showReminder(task, reminderType, reminderMessage, reminderPriority);
+            recordReminder(task.id, reminderType, todayStr);
         }
     });
 }
 
-function showReminder(task, type) {
-    // 这里可以实现更复杂的提醒逻辑
-    // 目前只在控制台输出
-    console.log(`提醒 [${type}]: ${task.title}`);
+function shouldSendReminder(taskId, reminderType, todayStr, priority) {
+    const key = `${taskId}_${reminderType}`;
+    
+    // 如果没有记录过，直接发送
+    if (!remindedTasks[key]) {
+        return true;
+    }
+    
+    const lastReminder = remindedTasks[key];
+    
+    // 不同类型的提醒有不同的频率
+    if (reminderType === 'overdue') {
+        // 已过期任务：
+        // - 高优先级：每小时提醒一次（这里简化为每天多次，实际可以更复杂）
+        // - 中优先级：每天提醒一次
+        // - 低优先级：每2天提醒一次
+        if (priority >= 3) {
+            // 高优先级过期任务：每次检查都提醒（但实际使用时可以限制频率）
+            // 这里简化为：如果距离上次提醒超过1小时，就提醒
+            const lastTime = new Date(lastReminder.timestamp);
+            const now = new Date();
+            return (now - lastTime) > (60 * 60 * 1000); // 1小时
+        } else if (priority >= 2) {
+            // 中优先级：每天提醒一次
+            return lastReminder.date !== todayStr;
+        } else {
+            // 低优先级：每2天提醒一次
+            const lastDate = new Date(lastReminder.date);
+            const today = new Date(todayStr);
+            const daysDiff = Math.floor((today - lastDate) / (1000 * 60 * 60 * 24));
+            return daysDiff >= 2;
+        }
+    } else {
+        // 其他类型的提醒（今天、明天、3天）：每天只提醒一次
+        return lastReminder.date !== todayStr;
+    }
+}
+
+function recordReminder(taskId, reminderType, todayStr) {
+    const key = `${taskId}_${reminderType}`;
+    remindedTasks[key] = {
+        date: todayStr,
+        timestamp: new Date().toISOString()
+    };
+    
+    // 保存提醒记录到 localStorage（可选，跨会话保持）
+    try {
+        localStorage.setItem('chronogrid_reminded', JSON.stringify(remindedTasks));
+    } catch (e) {
+        console.error('保存提醒记录失败:', e);
+    }
+}
+
+function showReminder(task, type, message, priority) {
+    console.log(`提醒 [${type} (优先级${priority})]: ${task.title}`);
+    
+    // 根据优先级设置不同的图标和颜色
+    let icon = '🔔';
+    let title = '任务提醒';
+    
+    if (type === 'overdue') {
+        icon = '⚠️';
+        title = '任务过期';
+    } else if (type === 'today') {
+        icon = '⏰';
+        title = '今日任务';
+    } else if (type === 'tomorrow') {
+        icon = '📅';
+        title = '明日提醒';
+    }
+    
+    // 构建通知消息
+    let fullMessage = message;
+    if (task.dueDate) {
+        const dueDate = new Date(task.dueDate);
+        const formattedDate = dueDate.toLocaleDateString('zh-CN', { 
+            month: 'short', 
+            day: 'numeric' 
+        });
+        fullMessage = `${task.title} - ${message}（${formattedDate}）`;
+    }
+    
+    // 显示通知
+    showNotificationWithIcon(title, fullMessage, icon, priority);
+    
+    // 如果浏览器支持，也尝试使用浏览器通知
+    try {
+        if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification(title, {
+                body: fullMessage,
+                icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">' + icon + '</text></svg>'
+            });
+        }
+    } catch (e) {
+        console.error('浏览器通知失败:', e);
+    }
+}
+
+function showNotificationWithIcon(title, message, icon, priority) {
+    // 检查是否已存在相同的通知
+    const existingNotifications = document.querySelectorAll('.notification');
+    for (let notif of existingNotifications) {
+        const notifTitle = notif.querySelector('.notification-title').textContent;
+        const notifMessage = notif.querySelector('.notification-message').textContent;
+        if (notifTitle === title && notifMessage === message) {
+            return; // 避免重复显示
+        }
+    }
+    
+    const notification = document.createElement('div');
+    notification.className = 'notification';
+    
+    // 根据优先级设置不同的样式
+    let borderColor = 'var(--gray-600)';
+    if (priority >= 3) {
+        borderColor = 'var(--red-500)';
+        notification.style.backgroundColor = 'var(--red-50)';
+    } else if (priority >= 2) {
+        borderColor = 'var(--orange-500)';
+        notification.style.backgroundColor = 'var(--orange-50)';
+    }
+    
+    notification.style.borderLeftColor = borderColor;
+    
+    notification.innerHTML = `
+        <span class="notification-icon">${icon}</span>
+        <div class="notification-content">
+            <div class="notification-title">${escapeHtml(title)}</div>
+            <div class="notification-message">${escapeHtml(message)}</div>
+        </div>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // 根据优先级设置不同的显示时间
+    let displayTime = 5000; // 默认5秒
+    if (priority >= 3) {
+        displayTime = 10000; // 高优先级10秒
+    } else if (priority >= 2) {
+        displayTime = 7000; // 中优先级7秒
+    }
+    
+    // 自动关闭
+    setTimeout(() => {
+        notification.style.animation = 'slideOut 0.3s ease forwards';
+        setTimeout(() => {
+            if (notification.parentNode) {
+                notification.parentNode.removeChild(notification);
+            }
+        }, 300);
+    }, displayTime);
+    
+    // 添加退出动画样式（如果还没有）
+    if (!document.getElementById('slide-out-style')) {
+        const style = document.createElement('style');
+        style.id = 'slide-out-style';
+        style.textContent = `
+            @keyframes slideOut {
+                from {
+                    opacity: 1;
+                    transform: translateX(0);
+                }
+                to {
+                    opacity: 0;
+                    transform: translateX(100px);
+                }
+            }
+        `;
+        document.head.appendChild(style);
+    }
 }
 
 // 通知功能
@@ -1169,10 +1430,47 @@ function loadTasks() {
     return false;
 }
 
+// 加载提醒记录
+function loadRemindedTasks() {
+    try {
+        const saved = localStorage.getItem('chronogrid_reminded');
+        if (saved) {
+            remindedTasks = JSON.parse(saved);
+        }
+    } catch (e) {
+        console.error('加载提醒记录失败:', e);
+    }
+}
+
+// 请求浏览器通知权限
+function requestNotificationPermission() {
+    if ('Notification' in window && Notification.permission === 'default') {
+        // 当用户首次交互时请求权限（在点击事件中）
+        // 这里设置一个事件监听器，在用户首次点击时请求
+        const requestPermission = function() {
+            Notification.requestPermission().then(permission => {
+                console.log('通知权限:', permission);
+            });
+            // 移除事件监听器
+            document.removeEventListener('click', requestPermission);
+        };
+        
+        // 只在用户首次交互时请求
+        document.addEventListener('click', requestPermission, { once: true });
+    }
+}
+
 // 初始化时尝试从 localStorage 加载任务
 (function() {
+    // 加载任务数据
     if (!loadTasks()) {
         // 如果没有保存的数据，使用示例数据
         loadSampleData();
     }
+    
+    // 加载提醒记录
+    loadRemindedTasks();
+    
+    // 请求通知权限
+    requestNotificationPermission();
 })();
