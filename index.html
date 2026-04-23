@@ -25,8 +25,78 @@
                 <button id="add-task-btn" class="btn btn-primary">
                     <span class="icon">+</span> 新建任务
                 </button>
+                <button id="state-toggle-btn" class="btn btn-secondary" title="状态中心">
+                    <span class="icon">⚙️</span> 状态
+                </button>
             </div>
         </header>
+        
+        <!-- 全局状态面板 -->
+        <div id="state-panel" class="state-panel hidden">
+            <div class="state-panel-header">
+                <h3>📊 全局状态中心</h3>
+                <button id="close-state-panel" class="close-btn">&times;</button>
+            </div>
+            <div class="state-panel-content">
+                <div class="state-section">
+                    <div class="state-label">Schema 版本</div>
+                    <div class="state-value" id="state-schema-version">-</div>
+                </div>
+                <div class="state-section">
+                    <div class="state-label">当前视图</div>
+                    <div class="state-value" id="state-current-view">-</div>
+                </div>
+                <div class="state-section">
+                    <div class="state-label">缩放级别</div>
+                    <div class="state-value" id="state-zoom-level">-</div>
+                </div>
+                <div class="state-section">
+                    <div class="state-label">当前日期</div>
+                    <div class="state-value" id="state-current-date">-</div>
+                </div>
+                <div class="state-section state-stats">
+                    <div class="state-label">任务统计</div>
+                    <div class="task-stats">
+                        <div class="stat-item">
+                            <span class="stat-label">待办</span>
+                            <span class="stat-value" id="stat-todo">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">进行中</span>
+                            <span class="stat-value" id="stat-progress">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">已完成</span>
+                            <span class="stat-value" id="stat-done">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">总计</span>
+                            <span class="stat-value" id="stat-total">0</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="state-section">
+                    <div class="state-label">编辑中任务</div>
+                    <div class="state-value" id="state-editing-task">-</div>
+                </div>
+                <div class="state-section">
+                    <div class="state-label">详情中任务</div>
+                    <div class="state-value" id="state-detail-task">-</div>
+                </div>
+                <div class="state-section">
+                    <div class="state-label">拖拽状态</div>
+                    <div class="state-value" id="state-dragging">-</div>
+                </div>
+                <div class="state-section">
+                    <div class="state-label">已提醒任务</div>
+                    <div class="state-value" id="state-reminded">-</div>
+                </div>
+            </div>
+            <div class="state-panel-footer">
+                <button id="state-refresh-btn" class="btn btn-secondary">🔄 刷新状态</button>
+                <button id="state-export-btn" class="btn btn-secondary">📋 导出状态</button>
+            </div>
+        </div>
 
         <main class="main-content">
             <!-- 看板视图 -->

@@ -106,6 +106,14 @@ const NotificationSystem = {
             `;
             document.head.appendChild(style);
         }
+    },
+    
+    showNotification(title, message) {
+        return this.show(title, message);
+    },
+    
+    showNotificationWithIcon(title, message, icon, priority) {
+        return this.showWithIcon(title, message, icon, priority);
     }
 };
 

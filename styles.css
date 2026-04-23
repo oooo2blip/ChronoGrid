@@ -1147,3 +1147,174 @@ body {
     color: var(--gray-400);
     font-size: 0.9rem;
 }
+
+/* 全局状态面板 */
+.state-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 350px;
+    height: 100vh;
+    background-color: white;
+    box-shadow: var(--shadow-lg);
+    z-index: 1500;
+    display: flex;
+    flex-direction: column;
+    animation: slideInFromRight 0.3s ease;
+    overflow: hidden;
+}
+
+.state-panel.hidden {
+    display: none;
+}
+
+@keyframes slideInFromRight {
+    from {
+        transform: translateX(100%);
+    }
+    to {
+        transform: translateX(0);
+    }
+}
+
+.state-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--gray-200);
+    background: linear-gradient(135deg, var(--gray-50), var(--gray-100));
+}
+
+.state-panel-header h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--gray-800);
+}
+
+.state-panel-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+}
+
+.state-section {
+    margin-bottom: 24px;
+    padding: 16px;
+    background-color: var(--gray-50);
+    border-radius: var(--border-radius);
+    border-left: 3px solid var(--gray-300);
+}
+
+.state-section.state-stats {
+    border-left-color: var(--blue-500);
+}
+
+.state-label {
+    font-size: 0.75rem;
+    color: var(--gray-500);
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+}
+
+.state-value {
+    font-size: 1rem;
+    color: var(--gray-800);
+    font-weight: 600;
+}
+
+.task-stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.stat-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px;
+    background-color: white;
+    border-radius: 6px;
+    box-shadow: var(--shadow-sm);
+}
+
+.stat-item:nth-child(1) {
+    border-top: 3px solid var(--blue-500);
+}
+
+.stat-item:nth-child(2) {
+    border-top: 3px solid var(--orange-500);
+}
+
+.stat-item:nth-child(3) {
+    border-top: 3px solid var(--green-500);
+}
+
+.stat-item:nth-child(4) {
+    border-top: 3px solid var(--gray-500);
+}
+
+.stat-label {
+    font-size: 0.75rem;
+    color: var(--gray-500);
+    margin-bottom: 4px;
+}
+
+.stat-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--gray-800);
+}
+
+.state-panel-footer {
+    display: flex;
+    gap: 12px;
+    padding: 16px 20px;
+    border-top: 1px solid var(--gray-200);
+    background-color: var(--gray-50);
+}
+
+.state-panel-footer .btn {
+    flex: 1;
+    justify-content: center;
+    font-size: 0.85rem;
+    padding: 10px 16px;
+}
+
+/* 状态变化动画 */
+.state-value.changing {
+    animation: pulse 0.3s ease;
+}
+
+@keyframes pulse {
+    0% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.1);
+        color: var(--orange-500);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+
+/* 响应式状态面板 */
+@media (max-width: 768px) {
+    .state-panel {
+        width: 100%;
+        max-width: 320px;
+    }
+    
+    .task-stats {
+        grid-template-columns: 1fr;
+    }
+    
+    .state-panel-footer {
+        flex-direction: column;
+    }
+}
